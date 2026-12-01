@@ -3,7 +3,9 @@ package com.bank.banking_system.controller;
 
 import com.bank.banking_system.entity.Account;
 import com.bank.banking_system.service.AccountService;
+import com.bank.banking_system.service.AccountAccessService;
 
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -15,51 +17,102 @@ import java.util.Map;
 public class AccountController {
 
     private final AccountService accountService;
+    private final AccountAccessService accountAccessService;
 
-    public AccountController(AccountService accountService) {
+    public AccountController(
+            AccountService accountService,
+            AccountAccessService accountAccessService) {
+
         this.accountService = accountService;
+        this.accountAccessService = accountAccessService;
     }
 
+    // Check whether the logged-in user is an admin
+    private boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    // Admin: view all accounts
     @GetMapping
     public List<Account> getAllAccounts() {
         return accountService.getAllAccounts();
     }
 
-    @GetMapping("/customer/{customerId}")
-    public List<Account> getAccountsByCustomer(
-            @PathVariable Long customerId) {
+    // Customer: view their own accounts
+    @GetMapping("/my")
+    public List<Account> getMyAccounts(Authentication authentication) {
+
+        Long customerId = accountAccessService.getCustomerId(
+                authentication.getName());
+
         return accountService.getAccountsByCustomer(customerId);
     }
 
+    // Admin: view accounts belonging to any customer
+    @GetMapping("/customer/{customerId}")
+    public List<Account> getAccountsByCustomer(
+            @PathVariable Long customerId) {
+
+        return accountService.getAccountsByCustomer(customerId);
+    }
+
+    // View an account only if it belongs to the logged-in customer
     @GetMapping("/{id}")
-    public Account getAccountById(@PathVariable Long id) {
+    public Account getAccountById(
+            @PathVariable Long id,
+            Authentication authentication) {
+
+        if (!isAdmin(authentication)) {
+            accountAccessService.verifyOwnership(
+                    id, authentication.getName());
+        }
+
         return accountService.getAccountById(id);
     }
 
+    // Deposit
     @PostMapping("/{id}/deposit")
     public Account deposit(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> request) {
+            @RequestBody Map<String, Object> request,
+            Authentication authentication) {
+
+        if (!isAdmin(authentication)) {
+            accountAccessService.verifyOwnership(
+                    id, authentication.getName());
+        }
 
         String transactionId = request.get("transactionId").toString();
+
         BigDecimal amount = new BigDecimal(
                 request.get("amount").toString());
 
         return accountService.deposit(id, amount, transactionId);
     }
 
+    // Withdraw
     @PostMapping("/{id}/withdraw")
     public Account withdraw(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> request) {
+            @RequestBody Map<String, Object> request,
+            Authentication authentication) {
+
+        if (!isAdmin(authentication)) {
+            accountAccessService.verifyOwnership(
+                    id, authentication.getName());
+        }
 
         String transactionId = request.get("transactionId").toString();
+
         BigDecimal amount = new BigDecimal(
                 request.get("amount").toString());
 
         return accountService.withdraw(id, amount, transactionId);
     }
 
+    // Admin: create an account for a customer
     @PostMapping("/create")
     public Account createAccount(
             @RequestBody Map<String, Object> request) {
@@ -79,8 +132,11 @@ public class AccountController {
                 customerId, accountType, initialBalance);
     }
 
+    // Transfer: customer must own the sender account
     @PostMapping("/transfer")
-    public String transfer(@RequestBody Map<String, Object> request) {
+    public String transfer(
+            @RequestBody Map<String, Object> request,
+            Authentication authentication) {
 
         String transactionId = request.get("transactionId").toString();
 
@@ -92,6 +148,11 @@ public class AccountController {
 
         BigDecimal amount = new BigDecimal(
                 request.get("amount").toString());
+
+        if (!isAdmin(authentication)) {
+            accountAccessService.verifyOwnership(
+                    senderId, authentication.getName());
+        }
 
         accountService.transfer(
                 senderId, receiverId, amount, transactionId);

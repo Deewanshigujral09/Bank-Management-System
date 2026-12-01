@@ -3,11 +3,14 @@ package com.bank.banking_system.controller;
 
 import com.bank.banking_system.entity.BankTransaction;
 import com.bank.banking_system.service.TransactionService;
+import com.bank.banking_system.service.AccountAccessService;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-
 import java.time.LocalDateTime;
 
 @RestController
@@ -16,59 +19,97 @@ import java.time.LocalDateTime;
 public class TransactionController {
 
     private final TransactionService transactionService;
+    private final AccountAccessService accountAccessService;
 
-    public TransactionController(TransactionService transactionService) {
+    public TransactionController(
+            TransactionService transactionService,
+            AccountAccessService accountAccessService) {
         this.transactionService = transactionService;
+        this.accountAccessService = accountAccessService;
     }
 
-    // Get all transactions
+    private boolean isAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        authority.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    private void requireAdmin(Authentication authentication) {
+        if (!isAdmin(authentication)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only admin can access this information");
+        }
+    }
+
+    // Admin: Get all transactions
     @GetMapping
-    public List<BankTransaction> getAllTransactions() {
+    public List<BankTransaction> getAllTransactions(
+            Authentication authentication) {
+        requireAdmin(authentication);
         return transactionService.getAllTransactions();
     }
 
-    // Get transaction history of an account
+    // Customer: Get own account transaction history
+    // Admin: Can access any account history
     @GetMapping("/account/{accountId}")
     public List<BankTransaction> getAccountTransactions(
-            @PathVariable Long accountId) {
+            @PathVariable Long accountId,
+            Authentication authentication) {
+
+        if (!isAdmin(authentication)) {
+            accountAccessService.verifyOwnership(
+                    accountId, authentication.getName());
+        }
+
         return transactionService.getAccountTransactions(accountId);
     }
 
-    // Get one transaction by transaction ID
+    // Admin only
     @GetMapping("/{transactionId}")
     public BankTransaction getTransactionById(
-            @PathVariable String transactionId) {
+            @PathVariable String transactionId,
+            Authentication authentication) {
+        requireAdmin(authentication);
         return transactionService.getTransactionById(transactionId);
     }
 
-    // Filter transactions by type
+    // Admin only
     @GetMapping("/type/{type}")
     public List<BankTransaction> getTransactionsByType(
-            @PathVariable String type) {
+            @PathVariable String type,
+            Authentication authentication) {
+        requireAdmin(authentication);
         return transactionService.getTransactionsByType(type);
     }
 
-    // Filter transactions by status
+    // Admin only
     @GetMapping("/status/{status}")
     public List<BankTransaction> getTransactionsByStatus(
-            @PathVariable String status) {
+            @PathVariable String status,
+            Authentication authentication) {
+        requireAdmin(authentication);
         return transactionService.getTransactionsByStatus(status);
     }
 
-    // Filter transactions by both type and status
+    // Admin only
     @GetMapping("/filter")
     public List<BankTransaction> getTransactionsByTypeAndStatus(
             @RequestParam String type,
-            @RequestParam String status) {
+            @RequestParam String status,
+            Authentication authentication) {
+        requireAdmin(authentication);
         return transactionService.getTransactionsByTypeAndStatus(
                 type, status);
     }
 
-    // Get transactions between two dates
+    // Admin only
     @GetMapping("/date-range")
     public List<BankTransaction> getTransactionsBetweenDates(
             @RequestParam String startDate,
-            @RequestParam String endDate) {
+            @RequestParam String endDate,
+            Authentication authentication) {
+        requireAdmin(authentication);
 
         LocalDateTime start = LocalDateTime.parse(startDate);
         LocalDateTime end = LocalDateTime.parse(endDate);
@@ -77,13 +118,15 @@ public class TransactionController {
                 start, end);
     }
 
-    // Get transactions with pagination
+    // Admin only
     @GetMapping("/page")
-    public org.springframework.data.domain.Page<BankTransaction> getTransactionsPage(
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "5") int size) {
+    public org.springframework.data.domain.Page<BankTransaction>
+            getTransactionsPage(
+                    @RequestParam(defaultValue = "0") int page,
+                    @RequestParam(defaultValue = "5") int size,
+                    Authentication authentication) {
 
+        requireAdmin(authentication);
         return transactionService.getTransactionsPage(page, size);
     }
-
 }
