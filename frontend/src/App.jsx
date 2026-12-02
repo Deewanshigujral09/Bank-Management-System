@@ -76,6 +76,17 @@ function App() {
   const [accounts, setAccounts] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [reports, setReports] = useState({});
+
+  const [failedTransactions, setFailedTransactions] = useState([]);
+  const [filters, setFilters] = useState({
+    type: "",
+    status: "",
+    startDate: "",
+    endDate: "",
+  });
+
+  const [pageNumber, setPageNumber] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [pageError, setPageError] = useState("");
   const [notice, setNotice] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -85,7 +96,7 @@ function App() {
   const [accountForm, setAccountForm] = useState(emptyAccount);
   const [operationForm, setOperationForm] = useState(emptyOperation);
 
-  const [failedTransactions, setFailedTransactions] = useState([]);
+
 
   const isAdmin = user?.roles?.includes("ROLE_ADMIN") ?? false;
 
@@ -99,6 +110,90 @@ function App() {
         getErrorMessage(error, "Unable to load customers. Please try again."),
       );
       return [];
+    }
+  };
+
+
+const loadTransactionPage = async (page = 0) => {
+  try {
+    const response = await api.get(
+      "/api/transactions/page",
+      {
+        params: {
+          page,
+          size: 10,
+        },
+      }
+    );
+
+    setTransactions(response.data.content);
+    setPageNumber(response.data.number);
+    setTotalPages(response.data.totalPages);
+
+  } catch (error) {
+    setPageError(
+      getErrorMessage(error, "Unable to load transactions.")
+    );
+  }
+};
+
+
+
+const applyTransactionFilters = async () => {
+  try {
+    let response;
+
+    if (filters.startDate && filters.endDate) {
+      response = await api.get(
+        "/api/transactions/date-range",
+        {
+          params: {
+            startDate: filters.startDate,
+            endDate: filters.endDate,
+          },
+        }
+      );
+
+    } else if (filters.type && filters.status) {
+      response = await api.get(
+        "/api/transactions/filter",
+        {
+          params: {
+            type: filters.type,
+            status: filters.status,
+          },
+        }
+      );
+
+    } else {
+      await loadTransactionPage(0);
+      return;
+    }
+
+    setTransactions(
+      Array.isArray(response.data)
+        ? response.data
+        : response.data.content
+    );
+
+  } catch (error) {
+    setPageError(
+      getErrorMessage(error, "Filter failed.")
+    );
+  }
+};
+
+
+  const [auditRecords, setAuditRecords] = useState([]);
+
+  const loadAuditRecords = async () => {
+    try {
+      const response = await api.get("/api/audit");
+      setAuditRecords(response.data);
+    } catch (error) {
+      setPageError(
+        getErrorMessage(error, "Unable to load audit records.")
+      );
     }
   };
 
@@ -167,31 +262,67 @@ function App() {
     }
   };
 
-  const loadReports = async () => {
-    setIsLoading(true);
-    setPageError("");
+  
+const loadReports = async () => {
+  setIsLoading(true);
+  setPageError("");
 
+  try {
+    const [
+      topAccounts,
+      failedTransactions,
+      dailyTransactions,
+      accountsAboveLimit,
+    ] = await Promise.all([
+      api.get("/api/reports/top-accounts"),
+
+      api.get("/api/reports/failed-transactions"),
+
+      api.get("/api/reports/daily-transactions"),
+
+      api.get(
+        "/api/reports/accounts-above-limit",
+        { params: { minimumTransactions: 5 } }
+      ),
+    ]);
+
+    setReports({
+      "Top 10 Accounts": topAccounts.data,
+
+      "Failed Transactions": failedTransactions.data,
+
+      "Daily Transaction Report": dailyTransactions.data,
+
+      "Accounts Above 5 Transactions":
+        accountsAboveLimit.data,
+    });
+
+  } catch (error) {
+    setPageError(
+      getErrorMessage(error, "Unable to load reports.")
+    );
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+  const loadCustomerReport = async (customerId) => {
     try {
-      const [topAccounts, failedTransactions, dailyTransactions] =
-        await Promise.all([
-          api.get("/api/reports/top-accounts"),
-          api.get("/api/reports/failed-transactions"),
-          api.get("/api/reports/daily-transactions"),
-        ]);
-      setReports({
-        "Top accounts": topAccounts.data,
-        "Failed transactions": failedTransactions.data,
-        "Daily transactions": dailyTransactions.data,
-      });
+      const response = await api.get(
+        `/api/reports/customer/${customerId}`
+      );
+
+      setReports((current) => ({
+        ...current,
+        "Customer Transaction History": response.data,
+      }));
+
     } catch (error) {
       setPageError(
-        getErrorMessage(error, "Unable to load reports. Please try again."),
+        getErrorMessage(error, "Unable to load customer history.")
       );
-    } finally {
-      setIsLoading(false);
     }
   };
-
 
 const loadFailedTransactions = async () => {
   setIsLoading(true);
@@ -273,6 +404,8 @@ const loadFailedTransactions = async () => {
       await loadReports();
     } else if (page === "Failed Transactions") {
       await loadFailedTransactions();
+    } else if (page === "Audit Trail") {
+      await loadAuditRecords();
     }
   };
 
@@ -398,19 +531,16 @@ const loadFailedTransactions = async () => {
   };
 
   
-  const navigation = [
+    const navigation = [
     { label: "Dashboard", icon: LayoutDashboard },
-
     ...(isAdmin ? [{ label: "Customers", icon: Users }] : []),
-
     { label: "Accounts", icon: CreditCard },
-
     { label: "Transactions", icon: ArrowLeftRight },
-
     ...(isAdmin
       ? [
           { label: "Reports", icon: BarChart3 },
           { label: "Failed Transactions", icon: CircleAlert },
+          { label: "Audit Trail", icon: RefreshCw },
         ]
       : []),
   ];
@@ -961,6 +1091,56 @@ const loadFailedTransactions = async () => {
                       : "Transactions for your accounts"}
                   </p>
                 </div>
+                {isAdmin && (
+                  <div className="filter-bar">
+                    <select
+                      value={filters.type}
+                      onChange={(e) =>
+                        setFilters({ ...filters, type: e.target.value })
+                      }
+                    >
+                      <option value="">All Types</option>
+                      <option value="DEPOSIT">Deposit</option>
+                      <option value="WITHDRAWAL">Withdrawal</option>
+                      <option value="TRANSFER">Transfer</option>
+                    </select>
+
+                    <select
+                      value={filters.status}
+                      onChange={(e) =>
+                        setFilters({ ...filters, status: e.target.value })
+                      }
+                    >
+                      <option value="">All Status</option>
+                      <option value="SUCCESS">Success</option>
+                      <option value="FAILED">Failed</option>
+                      <option value="REJECTED">Rejected</option>
+                    </select>
+
+                    <input
+                      type="date"
+                      value={filters.startDate}
+                      onChange={(e) =>
+                        setFilters({ ...filters, startDate: e.target.value })
+                      }
+                    />
+
+                    <input
+                      type="date"
+                      value={filters.endDate}
+                      onChange={(e) =>
+                        setFilters({ ...filters, endDate: e.target.value })
+                      }
+                    />
+
+                    <button
+                      className="button primary"
+                      onClick={applyTransactionFilters}
+                    >
+                      Apply Filters
+                    </button>
+                  </div>
+                )}
                 <button
                   className="button secondary"
                   onClick={loadTransactions}
@@ -971,6 +1151,29 @@ const loadFailedTransactions = async () => {
                 </button>
               </div>
               <TransactionTable transactions={transactions} />
+              {isAdmin && (
+                <div className="pagination">
+                  <button
+                    className="button secondary"
+                    disabled={pageNumber === 0}
+                    onClick={() => loadTransactionPage(pageNumber - 1)}
+                  >
+                    Previous
+                  </button>
+
+                  <span>
+                    Page {totalPages === 0 ? 0 : pageNumber + 1} of {totalPages}
+                  </span>
+
+                  <button
+                    className="button secondary"
+                    disabled={pageNumber + 1 >= totalPages}
+                    onClick={() => loadTransactionPage(pageNumber + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </section>
           )}
 
@@ -1030,6 +1233,45 @@ const loadFailedTransactions = async () => {
             </section>
           )}
 
+
+          {activePage === "Audit Trail" && isAdmin && (
+            <section className="panel">
+              <h2>Transaction Audit Trail</h2>
+
+              <div className="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Transaction ID</th>
+                      <th>Account ID</th>
+                      <th>Action</th>
+                      <th>Result</th>
+                      <th>Reason</th>
+                      <th>Thread</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {auditRecords.map((audit) => (
+                      <tr key={audit.auditId}>
+                        <td>{audit.transactionId}</td>
+                        <td>{audit.accountId ?? "—"}</td>
+                        <td>{audit.action}</td>
+                        <td>{audit.result}</td>
+                        <td>{audit.reason ?? "—"}</td>
+                        <td>{audit.threadName ?? "—"}</td>
+                        <td>{audit.createdAt
+                          ? new Date(audit.createdAt).toLocaleString()
+                          : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
 
           {activePage === "Reports" && isAdmin && (
             <section className="reports-grid">
