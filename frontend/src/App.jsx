@@ -85,6 +85,8 @@ function App() {
   const [accountForm, setAccountForm] = useState(emptyAccount);
   const [operationForm, setOperationForm] = useState(emptyOperation);
 
+  const [failedTransactions, setFailedTransactions] = useState([]);
+
   const isAdmin = user?.roles?.includes("ROLE_ADMIN") ?? false;
 
   const loadCustomers = async () => {
@@ -190,6 +192,31 @@ function App() {
     }
   };
 
+
+const loadFailedTransactions = async () => {
+  setIsLoading(true);
+  setPageError("");
+
+  try {
+    const response = await api.get(
+      "/api/failed-transactions"
+    );
+
+    setFailedTransactions(response.data);
+
+  } catch (error) {
+    setPageError(
+      getErrorMessage(
+        error,
+        "Unable to load failed transactions."
+      )
+    );
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+
   const handleLogin = async (event) => {
     event.preventDefault();
     setLoginError("");
@@ -244,6 +271,8 @@ function App() {
       await loadTransactions();
     } else if (page === "Reports") {
       await loadReports();
+    } else if (page === "Failed Transactions") {
+      await loadFailedTransactions();
     }
   };
 
@@ -368,13 +397,24 @@ function App() {
     setActivePage("Dashboard");
   };
 
+  
   const navigation = [
     { label: "Dashboard", icon: LayoutDashboard },
+
     ...(isAdmin ? [{ label: "Customers", icon: Users }] : []),
+
     { label: "Accounts", icon: CreditCard },
+
     { label: "Transactions", icon: ArrowLeftRight },
-    ...(isAdmin ? [{ label: "Reports", icon: BarChart3 }] : []),
+
+    ...(isAdmin
+      ? [
+          { label: "Reports", icon: BarChart3 },
+          { label: "Failed Transactions", icon: CircleAlert },
+        ]
+      : []),
   ];
+
 
   if (!user) {
     return (
@@ -933,6 +973,63 @@ function App() {
               <TransactionTable transactions={transactions} />
             </section>
           )}
+
+
+          {activePage === "Failed Transactions" && isAdmin && (
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                  <h2>Failed Transactions</h2>
+                  <p>All unsuccessful banking operations</p>
+                </div>
+
+                <button
+                  className="button secondary"
+                  onClick={loadFailedTransactions}
+                >
+                  Refresh
+                </button>
+              </div>
+
+              <div className="table-wrapper">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Transaction ID</th>
+                      <th>Account ID</th>
+                      <th>Failure Category</th>
+                      <th>Reason</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {failedTransactions.map((item) => (
+                      <tr key={item.failureId}>
+                        <td>{item.transactionId}</td>
+                        <td>{item.accountId ?? "—"}</td>
+                        <td>{item.failureCategory}</td>
+                        <td>{item.failureReason}</td>
+                        <td>{item.createdAt
+                          ? new Date(item.createdAt).toLocaleString()
+                          : "—"}
+                        </td>
+                      </tr>
+                    ))}
+
+                    {failedTransactions.length === 0 && (
+                      <tr>
+                        <td colSpan="5">
+                          No failed transactions found.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
 
           {activePage === "Reports" && isAdmin && (
             <section className="reports-grid">
