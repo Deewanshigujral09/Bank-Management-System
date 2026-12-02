@@ -5,8 +5,7 @@
 
 The project follows a layered architecture using Spring Boot.
 
-The React frontend is a planned component and will communicate
-with the backend through REST APIs.
+The React frontend communicates with the backend through REST APIs.
 
 ## 2. Architecture Diagram
 
@@ -15,7 +14,7 @@ flowchart TB
     U[Bank Customer / Admin]
 
     subgraph Frontend["Frontend Layer - Planned"]
-        R[React Application]
+        R[React + Vite Application]
     end
 
     subgraph Backend["Spring Boot Backend"]
@@ -50,9 +49,10 @@ flowchart TB
 ## 3. Layer Responsibilities
 
 ### Frontend Layer
-- Planned React user interface.
-- Customers will perform banking operations.
-- Admin will manage customer information and reports.
+- React and Vite application for administrator and customer workflows.
+- Uses the Spring REST API for customer, account, and transaction management.
+- Administrators can manage customers and accounts and view reports.
+- Customers can view their accounts and perform authorized transactions.
 
 ### Controller Layer
 - Receives HTTP requests.
@@ -75,7 +75,7 @@ flowchart TB
 
 ## 4. Technology Stack
 
-- Frontend: React (planned)
+- Frontend: React, Vite, Axios
 - Backend: Java 21, Spring Boot
 - Database: MySQL 8.0
 - ORM: Hibernate / Spring Data JPA
