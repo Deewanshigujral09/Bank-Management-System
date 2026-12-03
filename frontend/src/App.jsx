@@ -115,6 +115,9 @@ function App() {
 
 
 const loadTransactionPage = async (page = 0) => {
+  setIsLoading(true);
+  setPageError("");
+
   try {
     const response = await api.get(
       "/api/transactions/page",
@@ -134,6 +137,8 @@ const loadTransactionPage = async (page = 0) => {
     setPageError(
       getErrorMessage(error, "Unable to load transactions.")
     );
+  } finally {
+    setIsLoading(false);
   }
 };
 
@@ -222,16 +227,15 @@ const applyTransactionFilters = async () => {
   };
 
   const loadTransactions = async () => {
+    if (isAdmin) {
+      await loadTransactionPage(0);
+      return;
+    }
+
     setIsLoading(true);
     setPageError("");
 
     try {
-      if (isAdmin) {
-        const response = await api.get("/api/transactions");
-        setTransactions(response.data);
-        return;
-      }
-
       const ownAccounts = accounts.length ? accounts : await loadAccounts(false);
       const histories = await Promise.all(
         ownAccounts.map((account) =>
