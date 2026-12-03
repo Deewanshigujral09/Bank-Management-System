@@ -13,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
+// import java.util.UUID;
 
 @Service
 public class FailedTransactionService {
@@ -34,10 +34,11 @@ public class FailedTransactionService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordFailure(
-            Long accountId,
-            BigDecimal amount,
-            String operation,
-            String reason) {
+        String transactionId,
+        Long accountId,
+        BigDecimal amount,
+        String operation,
+        String reason) {
 
         if (accountId == null || amount == null ||
                 operation == null || reason == null) {
@@ -56,13 +57,13 @@ public class FailedTransactionService {
             );
         }
 
-        String transactionId = "TXN-" + UUID.randomUUID();
+        // String transactionId = "TXN-" + UUID.randomUUID();
 
         // Create failed bank transaction
         BankTransaction transaction = new BankTransaction();
 
         transaction.setTransactionId(transactionId);
-
+    
         if ("DEPOSIT".equals(normalizedOperation)) {
             transaction.setDestinationAccountId(accountId);
         } else {

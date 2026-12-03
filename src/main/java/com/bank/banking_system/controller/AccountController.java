@@ -3,14 +3,20 @@ package com.bank.banking_system.controller;
 
 import com.bank.banking_system.entity.Account;
 import com.bank.banking_system.service.AccountService;
+import com.bank.banking_system.service.TransactionExecutionService;
 import com.bank.banking_system.service.AccountAccessService;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.util.List;
 import java.math.BigDecimal;
 import java.util.Map;
+
+// import com.bank.banking_system.service.TransactionExecutionService;
 
 @RestController
 @RequestMapping("/api/accounts")
@@ -18,14 +24,17 @@ public class AccountController {
 
     private final AccountService accountService;
     private final AccountAccessService accountAccessService;
+    private final TransactionExecutionService executionService;
 
     public AccountController(
-            AccountService accountService,
-            AccountAccessService accountAccessService) {
+        AccountService accountService,
+        AccountAccessService accountAccessService,
+        TransactionExecutionService executionService) {
 
-        this.accountService = accountService;
-        this.accountAccessService = accountAccessService;
-    }
+    this.accountService = accountService;
+    this.accountAccessService = accountAccessService;
+    this.executionService = executionService;
+}
 
     // Check whether the logged-in user is an admin
     private boolean isAdmin(Authentication authentication) {
@@ -71,7 +80,24 @@ public class AccountController {
 
         return accountService.getAccountById(id);
     }
+    
+    @PutMapping("/{id}/status")
+    public Account updateStatus(
+        @PathVariable Long id,
+        @RequestBody Map<String, String> request,
+        Authentication authentication) {
+        if (!isAdmin(authentication)) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Admin access required"
+                );
+        }
 
+        return accountService.updateAccountStatus(
+                id,
+                request.get("status")
+        );
+    }
     // Deposit
     @PostMapping("/{id}/deposit")
     public Account deposit(
@@ -89,7 +115,9 @@ public class AccountController {
         BigDecimal amount = new BigDecimal(
                 request.get("amount").toString());
 
-        return accountService.deposit(id, amount, transactionId);
+        return executionService.execute(() ->
+                accountService.deposit(id, amount, transactionId)
+        );
     }
 
     // Withdraw
@@ -109,7 +137,9 @@ public class AccountController {
         BigDecimal amount = new BigDecimal(
                 request.get("amount").toString());
 
-        return accountService.withdraw(id, amount, transactionId);
+        return executionService.execute(() ->
+                accountService.withdraw(id, amount, transactionId)
+        );
     }
 
     // Admin: create an account for a customer
@@ -154,9 +184,18 @@ public class AccountController {
                     senderId, authentication.getName());
         }
 
-        accountService.transfer(
-                senderId, receiverId, amount, transactionId);
+        // accountService.transfer(
+        //         senderId, receiverId, amount, transactionId);
 
-        return "Transfer successful!";
+        // return "Transfer successful!";
+        return executionService.execute(() -> {
+                accountService.transfer(
+                        senderId,
+                        receiverId,
+                        amount,
+                        transactionId
+                );
+                return "Transfer successful!";
+        });
     }
 }

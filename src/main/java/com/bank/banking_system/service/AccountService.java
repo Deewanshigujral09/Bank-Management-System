@@ -15,9 +15,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.bank.banking_system.exception.*;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -131,6 +133,31 @@ public class AccountService {
                         HttpStatus.NOT_FOUND,
                         "Account not found"));
     }
+    public Account updateAccountStatus(
+        Long accountId,
+        String status) {
+
+        if (status == null ||
+                (!status.equals("ACTIVE") &&
+                !status.equals("INACTIVE"))) {
+
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Invalid account status"
+                );
+        }
+
+        Account account = accountRepository
+                .findById(accountId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Account not found"
+                ));
+
+        account.setStatus(status);
+
+        return accountRepository.save(account);
+        }
 
     // Validate transaction ID and check for duplicates
     private void validateTransactionId(String transactionId) {
@@ -188,7 +215,7 @@ public class AccountService {
         );
     }
 
-    // Deposit
+    
 
     // Deposit
     public Account deposit(
@@ -202,7 +229,10 @@ public class AccountService {
                 "Transaction started | transactionId={} | accountId={} | operation=DEPOSIT | thread={}",
                 transactionId, id, Thread.currentThread().getName()
         );
-
+        MDC.put("transactionId", transactionId);
+        MDC.put("accountId", String.valueOf(id));
+        MDC.put("operation", "DEPOSIT");
+        MDC.put("thread", Thread.currentThread().getName());
         try {
             validateAmount(amount, "Deposit");
 
@@ -256,10 +286,12 @@ public class AccountService {
 
             throw ex;
         }
+        finally {
+                MDC.clear();
+        }
     }
 
 
-    // Withdrawal
 
     // Withdrawal
     public Account withdraw(
@@ -273,7 +305,10 @@ public class AccountService {
                 "Transaction started | transactionId={} | accountId={} | operation=WITHDRAWAL | thread={}",
                 transactionId, id, Thread.currentThread().getName()
         );
-
+        MDC.put("transactionId", transactionId);
+        MDC.put("accountId", String.valueOf(id));
+        MDC.put("operation", "WITHDRAWAL");
+        MDC.put("thread", Thread.currentThread().getName());
         try {
             validateAmount(amount, "Withdrawal");
 
@@ -320,9 +355,13 @@ public class AccountService {
                     transactionId, id
             );
 
-            failedTransactionService.recordFailure(
-                    id, amount, "WITHDRAWAL", "Insufficient balance"
-            );
+           failedTransactionService.recordFailure(
+                transactionId,
+                id,
+                amount,
+                "WITHDRAWAL",
+                "Insufficient balance"
+           );
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Insufficient balance");
@@ -346,6 +385,9 @@ public class AccountService {
 
             throw ex;
         }
+        finally {
+                MDC.clear();
+        }
     }
 
 
@@ -365,7 +407,10 @@ public class AccountService {
                 transactionId, senderId, receiverId,
                 Thread.currentThread().getName()
         );
-
+        MDC.put("transactionId", transactionId);
+        MDC.put("accountId", String.valueOf(senderId));
+        MDC.put("operation", "TRANSFER");
+        MDC.put("thread", Thread.currentThread().getName());
         try {
             if (senderId == null || receiverId == null ||
                     senderId.equals(receiverId)) {
@@ -442,8 +487,12 @@ public class AccountService {
             );
 
             failedTransactionService.recordFailure(
-                    senderId, amount, "TRANSFER", "Insufficient balance"
-            );
+                transactionId,
+                senderId,
+                amount,
+                "TRANSFER",
+                "Insufficient balance"
+        );
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Insufficient balance");
@@ -467,6 +516,9 @@ public class AccountService {
 
             throw ex;
         }
+        finally {
+                MDC.clear();
+        }
     }
 
 
@@ -488,11 +540,11 @@ public class AccountService {
                 "Duplicate transaction ID. This transaction has already been processed.");
     }
 
-    private static class InsufficientBalanceException
-            extends RuntimeException {
+//     private static class InsufficientBalanceException
+//             extends RuntimeException {
 
-        public InsufficientBalanceException(String message) {
-            super(message);
-        }
-    }
+//         public InsufficientBalanceException(String message) {
+//             super(message);
+//         }
+//     }
 }

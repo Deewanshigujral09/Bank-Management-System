@@ -469,6 +469,23 @@ const loadFailedTransactions = async () => {
     }
   };
 
+
+  const updateAccountStatus = async (accountId, status) => {
+    try {
+      await api.put(
+        `/api/accounts/${accountId}/status`,
+        { status }
+      );
+
+      setNotice(`Account status changed to ${status}`);
+      await loadAccounts();
+    } catch (error) {
+      setPageError(
+        getErrorMessage(error, "Status update failed.")
+      );
+    }
+  };
+
   const handleOperation = async (event) => {
     event.preventDefault();
     setIsSaving(true);
@@ -742,7 +759,11 @@ const loadFailedTransactions = async () => {
                     View accounts
                   </button>
                 </div>
-                <AccountTable accounts={accounts} />
+                <AccountTable
+                  accounts={accounts}
+                  isAdmin={isAdmin}
+                  updateAccountStatus={updateAccountStatus}
+                />
               </section>
             </section>
           )}
@@ -868,7 +889,11 @@ const loadFailedTransactions = async () => {
                     Refresh
                   </button>
                 </div>
-                <AccountTable accounts={accounts} />
+                <AccountTable
+                  accounts={accounts}
+                  isAdmin={isAdmin}
+                  updateAccountStatus={updateAccountStatus}
+                />
               </section>
 
               {isAdmin && (
@@ -1301,11 +1326,11 @@ const loadFailedTransactions = async () => {
   );
 }
 
-function AccountTable({ accounts }) {
-  if (accounts.length === 0) {
-    return <p className="empty-state">No accounts are available yet.</p>;
-  }
-
+function AccountTable({
+  accounts,
+  isAdmin,
+  updateAccountStatus,
+}) {
   return (
     <div className="table-scroll">
       <table>
@@ -1316,6 +1341,7 @@ function AccountTable({ accounts }) {
             <th>Type</th>
             <th>Balance</th>
             <th>Status</th>
+            <th>Action</th>
           </tr>
         </thead>
         <tbody>
@@ -1330,6 +1356,25 @@ function AccountTable({ accounts }) {
               <td>₹ {formatBalance(account.balance)}</td>
               <td>
                 <span className="status-pill">{displayValue(account.status)}</span>
+              </td>
+              <td>
+                {isAdmin && (
+                  <button
+                    className="button secondary"
+                    onClick={() =>
+                      updateAccountStatus(
+                        account.accountId,
+                        account.status === "ACTIVE"
+                          ? "INACTIVE"
+                          : "ACTIVE"
+                      )
+                    }
+                  >
+                    {account.status === "ACTIVE"
+                      ? "Deactivate"
+                      : "Activate"}
+                  </button>
+                )}
               </td>
             </tr>
           ))}

@@ -11,7 +11,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 
 @RestController
 @RequestMapping("/api/transactions")
@@ -109,14 +111,40 @@ public class TransactionController {
             @RequestParam String startDate,
             @RequestParam String endDate,
             Authentication authentication) {
+
         requireAdmin(authentication);
 
-        LocalDateTime start = LocalDateTime.parse(startDate);
-        LocalDateTime end = LocalDateTime.parse(endDate);
+        try {
+            LocalDate start = LocalDate.parse(startDate);
+            LocalDate end = LocalDate.parse(endDate);
 
-        return transactionService.getTransactionsBetweenDates(
-                start, end);
+            if (end.isBefore(start)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "End date cannot be before start date"
+                );
+            }
+
+            LocalDateTime startDateTime = start.atStartOfDay();
+
+            // Include the complete end date
+            LocalDateTime endDateTime = end.plusDays(1)
+                    .atStartOfDay()
+                    .minusNanos(1);
+
+            return transactionService.getTransactionsBetweenDates(
+                    startDateTime,
+                    endDateTime
+            );
+
+        } catch (DateTimeParseException e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid date format. Use YYYY-MM-DD"
+            );
+        }
     }
+
 
     // Admin only
     @GetMapping("/page")

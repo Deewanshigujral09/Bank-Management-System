@@ -109,6 +109,125 @@ class ConcurrencyTest {
         }
     }
 
+
+    @Test
+    void duplicateTransactionShouldNotCreditTwice()
+            throws Exception {
+
+        Account account = accountService.createAccount(
+            1L,
+            "SAVINGS",
+            BigDecimal.ZERO
+        );
+
+        Long accountId = account.getAccountId();
+
+        String transactionId =
+            "DUP-" + UUID.randomUUID();
+
+        ExecutorService executor =
+            Executors.newFixedThreadPool(2);
+
+        CountDownLatch start =
+            new CountDownLatch(1);
+
+        try {
+
+            Callable<Boolean> task = () -> {
+
+                start.await();
+
+                try {
+                    accountService.deposit(
+                        accountId,
+                        new BigDecimal("1000"),
+                        transactionId
+                    );
+
+                    return true;
+
+                } catch (ResponseStatusException ex) {
+                    return false;
+                }
+            };
+
+            Future<Boolean> first = executor.submit(task);
+            Future<Boolean> second = executor.submit(task);
+
+            start.countDown();
+
+            int successes = 0;
+
+            if (first.get()) successes++;
+            if (second.get()) successes++;
+
+            assertEquals(1, successes);
+
+            Account updated =
+                accountRepository.findById(accountId).orElseThrow();
+
+            assertEquals(
+                0,
+                updated.getBalance().compareTo(
+                    new BigDecimal("1000")
+                )
+            );
+
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void failedTransferMustNotChangeBalances() {
+
+        Account source = accountService.createAccount(
+            1L,
+            "SAVINGS",
+            new BigDecimal("10000")
+        );
+
+        Account destination = accountService.createAccount(
+            1L,
+            "SAVINGS",
+            new BigDecimal("2000")
+        );
+
+        assertThrows(
+            ResponseStatusException.class,
+            () -> accountService.transfer(
+                source.getAccountId(),
+                destination.getAccountId(),
+                new BigDecimal("15000"),
+                "ROLLBACK-" + UUID.randomUUID()
+            )
+        );
+
+        Account updatedSource =
+            accountRepository.findById(
+                source.getAccountId()
+            ).orElseThrow();
+
+        Account updatedDestination =
+            accountRepository.findById(
+                destination.getAccountId()
+            ).orElseThrow();
+
+        assertEquals(
+            0,
+            updatedSource.getBalance().compareTo(
+                new BigDecimal("10000")
+            )
+        );
+
+        assertEquals(
+            0,
+            updatedDestination.getBalance().compareTo(
+                new BigDecimal("2000")
+            )
+        );
+    }
+
     private boolean attemptWithdrawal(
             Long accountId,
             BigDecimal amount,
