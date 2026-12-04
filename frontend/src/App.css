@@ -552,13 +552,11 @@ td strong {
   text-align: center;
 }
 
-.reports-grid {
-  display: grid;
-  gap: 16px;
-}
-
-.reports-grid .panel {
-  min-width: 0;
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 18px;
 }
 
 .message {

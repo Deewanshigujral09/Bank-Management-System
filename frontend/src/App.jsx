@@ -40,6 +40,30 @@ const emptyOperation = {
   amount: "",
 };
 
+const reportOptions = [
+  {
+    id: "topAccounts",
+    title: "Top 10 Accounts",
+    endpoint: "/api/reports/top-accounts",
+  },
+  {
+    id: "failedTransactions",
+    title: "Failed Transactions",
+    endpoint: "/api/reports/failed-transactions",
+  },
+  {
+    id: "dailyTransactions",
+    title: "Daily Transaction Report",
+    endpoint: "/api/reports/daily-transactions",
+  },
+  {
+    id: "accountsAboveLimit",
+    title: "Accounts Above 5 Transactions",
+    endpoint: "/api/reports/accounts-above-limit",
+    params: { minimumTransactions: 5 },
+  },
+];
+
 const getErrorMessage = (error, fallback) => {
   const responseMessage =
     error.response?.data?.message ??
@@ -76,6 +100,7 @@ function App() {
   const [accounts, setAccounts] = useState([]);
   const [transactions, setTransactions] = useState([]);
   const [reports, setReports] = useState({});
+  const [selectedReport, setSelectedReport] = useState(null);
 
   const [failedTransactions, setFailedTransactions] = useState([]);
   const [filters, setFilters] = useState({
@@ -267,64 +292,24 @@ const applyTransactionFilters = async () => {
   };
 
   
-const loadReports = async () => {
-  setIsLoading(true);
-  setPageError("");
+  const loadReport = async (report) => {
+    setSelectedReport(report.id);
+    setReports({});
+    setIsLoading(true);
+    setPageError("");
 
-  try {
-    const [
-      topAccounts,
-      failedTransactions,
-      dailyTransactions,
-      accountsAboveLimit,
-    ] = await Promise.all([
-      api.get("/api/reports/top-accounts"),
-
-      api.get("/api/reports/failed-transactions"),
-
-      api.get("/api/reports/daily-transactions"),
-
-      api.get(
-        "/api/reports/accounts-above-limit",
-        { params: { minimumTransactions: 5 } }
-      ),
-    ]);
-
-    setReports({
-      "Top 10 Accounts": topAccounts.data,
-
-      "Failed Transactions": failedTransactions.data,
-
-      "Daily Transaction Report": dailyTransactions.data,
-
-      "Accounts Above 5 Transactions":
-        accountsAboveLimit.data,
-    });
-
-  } catch (error) {
-    setPageError(
-      getErrorMessage(error, "Unable to load reports.")
-    );
-  } finally {
-    setIsLoading(false);
-  }
-};
-
-  const loadCustomerReport = async (customerId) => {
     try {
       const response = await api.get(
-        `/api/reports/customer/${customerId}`
+        report.endpoint,
+        report.params ? { params: report.params } : undefined,
       );
-
-      setReports((current) => ({
-        ...current,
-        "Customer Transaction History": response.data,
-      }));
-
+      setReports({ [report.title]: response.data });
     } catch (error) {
       setPageError(
-        getErrorMessage(error, "Unable to load customer history.")
+        getErrorMessage(error, `Unable to load ${report.title.toLowerCase()}.`),
       );
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -405,7 +390,8 @@ const loadFailedTransactions = async () => {
     } else if (page === "Transactions") {
       await loadTransactions();
     } else if (page === "Reports") {
-      await loadReports();
+      setSelectedReport(null);
+      setReports({});
     } else if (page === "Failed Transactions") {
       await loadFailedTransactions();
     } else if (page === "Audit Trail") {
@@ -1303,9 +1289,32 @@ const loadFailedTransactions = async () => {
           )}
 
           {activePage === "Reports" && isAdmin && (
-            <section className="reports-grid">
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                  <h2>Reports</h2>
+                  <p>Select a report to load its data</p>
+                </div>
+              </div>
+
+              <div className="report-actions" role="group" aria-label="Reports">
+                {reportOptions.map((report) => (
+                  <button
+                    className={`button ${
+                      selectedReport === report.id ? "primary" : "secondary"
+                    }`}
+                    disabled={isLoading}
+                    key={report.id}
+                    onClick={() => loadReport(report)}
+                    type="button"
+                  >
+                    {report.title}
+                  </button>
+                ))}
+              </div>
+
               {Object.entries(reports).map(([title, rows]) => (
-                <section className="panel" key={title}>
+                <div key={title}>
                   <div className="panel-heading">
                     <div>
                       <h2>{title}</h2>
@@ -1313,12 +1322,12 @@ const loadFailedTransactions = async () => {
                     </div>
                   </div>
                   <ReportTable rows={rows} />
-                </section>
+                </div>
               ))}
-              {Object.keys(reports).length === 0 && !isLoading && (
-                <section className="panel empty-state">
-                  Reports will appear here when the backend returns data.
-                </section>
+              {Object.keys(reports).length === 0 && !isLoading && !pageError && (
+                <p className="empty-state">
+                  Choose a report above to view its data.
+                </p>
               )}
             </section>
           )}
