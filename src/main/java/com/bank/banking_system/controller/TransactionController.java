@@ -1,7 +1,7 @@
 
 package com.bank.banking_system.controller;
 
-import com.bank.banking_system.entity.BankTransaction;
+import com.bank.banking_system.dto.TransactionView;
 import com.bank.banking_system.service.TransactionService;
 import com.bank.banking_system.service.AccountAccessService;
 
@@ -46,7 +46,7 @@ public class TransactionController {
 
     // Admin: Get all transactions
     @GetMapping
-    public List<BankTransaction> getAllTransactions(
+    public List<TransactionView> getAllTransactions(
             Authentication authentication) {
         requireAdmin(authentication);
         return transactionService.getAllTransactions();
@@ -55,7 +55,7 @@ public class TransactionController {
     // Customer: Get own account transaction history
     // Admin: Can access any account history
     @GetMapping("/account/{accountId}")
-    public List<BankTransaction> getAccountTransactions(
+    public List<TransactionView> getAccountTransactions(
             @PathVariable Long accountId,
             Authentication authentication) {
 
@@ -69,7 +69,7 @@ public class TransactionController {
 
     // Admin only
     @GetMapping("/{transactionId}")
-    public BankTransaction getTransactionById(
+    public TransactionView getTransactionById(
             @PathVariable String transactionId,
             Authentication authentication) {
         requireAdmin(authentication);
@@ -78,7 +78,7 @@ public class TransactionController {
 
     // Admin only
     @GetMapping("/type/{type}")
-    public List<BankTransaction> getTransactionsByType(
+    public List<TransactionView> getTransactionsByType(
             @PathVariable String type,
             Authentication authentication) {
         requireAdmin(authentication);
@@ -87,7 +87,7 @@ public class TransactionController {
 
     // Admin only
     @GetMapping("/status/{status}")
-    public List<BankTransaction> getTransactionsByStatus(
+    public List<TransactionView> getTransactionsByStatus(
             @PathVariable String status,
             Authentication authentication) {
         requireAdmin(authentication);
@@ -96,7 +96,7 @@ public class TransactionController {
 
     // Admin only
     @GetMapping("/filter")
-    public List<BankTransaction> getTransactionsByTypeAndStatus(
+    public List<TransactionView> getTransactionsByTypeAndStatus(
             @RequestParam String type,
             @RequestParam String status,
             Authentication authentication) {
@@ -107,7 +107,7 @@ public class TransactionController {
 
     // Admin only
     @GetMapping("/date-range")
-    public List<BankTransaction> getTransactionsBetweenDates(
+    public List<TransactionView> getTransactionsBetweenDates(
             @RequestParam String startDate,
             @RequestParam String endDate,
             Authentication authentication) {
@@ -148,7 +148,7 @@ public class TransactionController {
 
     // Admin only
     @GetMapping("/page")
-    public org.springframework.data.domain.Page<BankTransaction>
+    public org.springframework.data.domain.Page<TransactionView>
             getTransactionsPage(
                     @RequestParam(defaultValue = "0") int page,
                     @RequestParam(defaultValue = "5") int size,

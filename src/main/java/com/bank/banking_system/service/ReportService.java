@@ -19,10 +19,12 @@ public class ReportService {
     // Report 1: Top 10 accounts by transaction volume
     public List<Map<String, Object>> getTopAccounts() {
         String sql = """
-            SELECT a.account_id, a.account_number, a.account_type,
+            SELECT c.full_name AS customer_name,
+                   a.account_number, a.account_type,
                    COUNT(t.transaction_id) AS transaction_volume,
                    COALESCE(SUM(t.amount), 0) AS total_transaction_amount
             FROM accounts a
+            JOIN customers c ON c.customer_id = a.customer_id
             JOIN (
                 SELECT transaction_id, source_account_id AS account_id, amount
                 FROM transactions WHERE source_account_id IS NOT NULL
@@ -30,7 +32,7 @@ public class ReportService {
                 SELECT transaction_id, destination_account_id AS account_id, amount
                 FROM transactions WHERE destination_account_id IS NOT NULL
             ) t ON a.account_id = t.account_id
-            GROUP BY a.account_id, a.account_number, a.account_type
+            GROUP BY c.full_name, a.account_number, a.account_type
             ORDER BY transaction_volume DESC
             LIMIT 10
             """;
@@ -77,9 +79,11 @@ public class ReportService {
         }
 
         String sql = """
-            SELECT a.account_id, a.account_number, a.account_type,
+            SELECT c.full_name AS customer_name,
+                   a.account_number, a.account_type,
                    COUNT(t.transaction_id) AS transaction_count
             FROM accounts a
+            JOIN customers c ON c.customer_id = a.customer_id
             JOIN (
                 SELECT transaction_id, source_account_id AS account_id
                 FROM transactions WHERE source_account_id IS NOT NULL
@@ -87,7 +91,7 @@ public class ReportService {
                 SELECT transaction_id, destination_account_id AS account_id
                 FROM transactions WHERE destination_account_id IS NOT NULL
             ) t ON a.account_id = t.account_id
-            GROUP BY a.account_id, a.account_number, a.account_type
+            GROUP BY c.full_name, a.account_number, a.account_type
             HAVING COUNT(t.transaction_id) > ?
             ORDER BY transaction_count DESC
             """;
@@ -100,10 +104,12 @@ public class ReportService {
             Long customerId) {
 
         String sql = """
-            SELECT c.customer_id, c.full_name,
+            SELECT c.full_name,
                    t.transaction_id, t.transaction_type,
                    t.amount, t.status, t.failure_reason,
+                   source_customer.full_name AS source_customer_name,
                    source.account_number AS source_account,
+                   destination_customer.full_name AS destination_customer_name,
                    destination.account_number AS destination_account,
                    t.created_at, t.processed_at
             FROM customers c
@@ -117,6 +123,10 @@ public class ReportService {
                 ON t.source_account_id = source.account_id
             LEFT JOIN accounts destination
                 ON t.destination_account_id = destination.account_id
+            LEFT JOIN customers source_customer
+                ON source.customer_id = source_customer.customer_id
+            LEFT JOIN customers destination_customer
+                ON destination.customer_id = destination_customer.customer_id
             WHERE c.customer_id = ?
             ORDER BY t.created_at DESC
             """;

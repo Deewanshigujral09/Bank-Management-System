@@ -84,6 +84,14 @@ const formatBalance = (value) =>
 const displayValue = (value) =>
   value === null || value === undefined || value === "" ? "—" : String(value);
 
+const formatAccountIdentity = (customerName, accountNumber) => {
+  const identity = [customerName, accountNumber]
+    .filter((value) => typeof value === "string" && value.trim())
+    .join(" · ");
+
+  return identity || "—";
+};
+
 const createTransactionId = () =>
   globalThis.crypto?.randomUUID?.() ??
   `TX-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -124,6 +132,8 @@ function App() {
 
 
   const isAdmin = user?.roles?.includes("ROLE_ADMIN") ?? false;
+  const findAccountById = (accountId) =>
+    accounts.find((account) => String(account.accountId) === String(accountId));
 
   const loadCustomers = async () => {
     try {
@@ -381,7 +391,7 @@ const loadFailedTransactions = async () => {
     setPageError("");
 
     if (page === "Customers") {
-      await loadCustomers();
+      await Promise.all([loadCustomers(), loadAccounts(true)]);
     } else if (page === "Accounts") {
       await loadAccounts();
       if (isAdmin) {
@@ -395,7 +405,7 @@ const loadFailedTransactions = async () => {
     } else if (page === "Failed Transactions") {
       await loadFailedTransactions();
     } else if (page === "Audit Trail") {
-      await loadAuditRecords();
+      await Promise.all([loadAuditRecords(), loadAccounts(true)]);
     }
   };
 
@@ -769,14 +779,16 @@ const loadFailedTransactions = async () => {
                   </div>
                   <button
                     className="button secondary"
-                    onClick={loadCustomers}
+                    onClick={() =>
+                      Promise.all([loadCustomers(), loadAccounts(true)])
+                    }
                     disabled={isLoading}
                   >
                     <RefreshCw size={16} aria-hidden="true" />
                     Refresh
                   </button>
                 </div>
-                <CustomerTable customers={customers} />
+                <CustomerTable customers={customers} accounts={accounts} />
               </section>
 
               <section className="panel">
@@ -911,7 +923,7 @@ const loadFailedTransactions = async () => {
                         <option value="">Select a customer</option>
                         {customers.map((customer) => (
                           <option key={customer.id} value={customer.id}>
-                            {customer.fullName} (#{customer.id})
+                            {customer.fullName}
                           </option>
                         ))}
                       </select>
@@ -1007,7 +1019,10 @@ const loadFailedTransactions = async () => {
                           key={account.accountId}
                           value={account.accountId}
                         >
-                          {account.accountNumber} · #{account.accountId}
+                          {formatAccountIdentity(
+                            account.customer?.fullName,
+                            account.accountNumber,
+                          )}
                         </option>
                       ))}
                     </select>
@@ -1038,7 +1053,10 @@ const loadFailedTransactions = async () => {
                                 key={account.accountNumber}
                                 value={account.accountNumber}
                               >
-                                {account.accountNumber} · #{account.accountId}
+                                {formatAccountIdentity(
+                                  account.customer?.fullName,
+                                  account.accountNumber,
+                                )}
                               </option>
                             ))}
                         </select>
@@ -1214,7 +1232,8 @@ const loadFailedTransactions = async () => {
                   <thead>
                     <tr>
                       <th>Transaction ID</th>
-                      <th>Account ID</th>
+                      <th>Customer name</th>
+                      <th>Account number</th>
                       <th>Failure Category</th>
                       <th>Reason</th>
                       <th>Date</th>
@@ -1225,7 +1244,8 @@ const loadFailedTransactions = async () => {
                     {failedTransactions.map((item) => (
                       <tr key={item.failureId}>
                         <td>{item.transactionId}</td>
-                        <td>{item.accountId ?? "—"}</td>
+                        <td>{displayValue(item.customerName)}</td>
+                        <td>{displayValue(item.accountNumber)}</td>
                         <td>{item.failureCategory}</td>
                         <td>{item.failureReason}</td>
                         <td>{item.createdAt
@@ -1237,7 +1257,7 @@ const loadFailedTransactions = async () => {
 
                     {failedTransactions.length === 0 && (
                       <tr>
-                        <td colSpan="5">
+                        <td colSpan="6">
                           No failed transactions found.
                         </td>
                       </tr>
@@ -1258,7 +1278,8 @@ const loadFailedTransactions = async () => {
                   <thead>
                     <tr>
                       <th>Transaction ID</th>
-                      <th>Account ID</th>
+                      <th>Customer name</th>
+                      <th>Account number</th>
                       <th>Action</th>
                       <th>Result</th>
                       <th>Reason</th>
@@ -1271,7 +1292,16 @@ const loadFailedTransactions = async () => {
                     {auditRecords.map((audit) => (
                       <tr key={audit.auditId}>
                         <td>{audit.transactionId}</td>
-                        <td>{audit.accountId ?? "—"}</td>
+                        <td>
+                          {displayValue(
+                            findAccountById(audit.accountId)?.customer?.fullName,
+                          )}
+                        </td>
+                        <td>
+                          {displayValue(
+                            findAccountById(audit.accountId)?.accountNumber,
+                          )}
+                        </td>
                         <td>{audit.action}</td>
                         <td>{audit.result}</td>
                         <td>{audit.reason ?? "—"}</td>
@@ -1349,8 +1379,8 @@ function AccountTable({
       <table>
         <thead>
           <tr>
-            <th>Account</th>
-            <th>Customer ID</th>
+            <th>Account number</th>
+            <th>Customer name</th>
             <th>Type</th>
             <th>Balance</th>
             <th>Status</th>
@@ -1362,9 +1392,8 @@ function AccountTable({
             <tr key={account.accountId}>
               <td>
                 <strong>{displayValue(account.accountNumber)}</strong>
-                <small className="cell-subtitle">ID #{account.accountId}</small>
               </td>
-              <td>{displayValue(account.customerId)}</td>
+              <td>{displayValue(account.customer?.fullName)}</td>
               <td>{displayValue(account.accountType)}</td>
               <td>₹ {formatBalance(account.balance)}</td>
               <td>
@@ -1397,7 +1426,7 @@ function AccountTable({
   );
 }
 
-function CustomerTable({ customers }) {
+function CustomerTable({ customers, accounts }) {
   if (customers.length === 0) {
     return <p className="empty-state">No customers found.</p>;
   }
@@ -1408,6 +1437,7 @@ function CustomerTable({ customers }) {
         <thead>
           <tr>
             <th>Name</th>
+            <th>Account number(s)</th>
             <th>Email</th>
             <th>Phone</th>
             <th>Address</th>
@@ -1418,7 +1448,16 @@ function CustomerTable({ customers }) {
             <tr key={customer.id}>
               <td>
                 <strong>{displayValue(customer.fullName)}</strong>
-                <small className="cell-subtitle">ID #{customer.id}</small>
+              </td>
+              <td>
+                {accounts
+                  .filter(
+                    (account) =>
+                      String(account.customerId) === String(customer.id),
+                  )
+                  .map((account) => account.accountNumber)
+                  .filter(Boolean)
+                  .join(", ") || "—"}
               </td>
               <td>{displayValue(customer.email)}</td>
               <td>{displayValue(customer.phone)}</td>
@@ -1443,8 +1482,8 @@ function TransactionTable({ transactions }) {
           <tr>
             <th>Transaction ID</th>
             <th>Type</th>
-            <th>From account</th>
-            <th>To account</th>
+            <th>From customer / account</th>
+            <th>To customer / account</th>
             <th>Amount</th>
             <th>Status</th>
             <th>Date</th>
@@ -1457,8 +1496,18 @@ function TransactionTable({ transactions }) {
                 <strong>{displayValue(transaction.transactionId)}</strong>
               </td>
               <td>{displayValue(transaction.transactionType)}</td>
-              <td>{displayValue(transaction.sourceAccountId)}</td>
-              <td>{displayValue(transaction.destinationAccountId)}</td>
+              <td>
+                <AccountParty
+                  customerName={transaction.sourceCustomerName}
+                  accountNumber={transaction.sourceAccountNumber}
+                />
+              </td>
+              <td>
+                <AccountParty
+                  customerName={transaction.destinationCustomerName}
+                  accountNumber={transaction.destinationAccountNumber}
+                />
+              </td>
               <td>₹ {formatBalance(transaction.amount)}</td>
               <td>
                 <span className="status-pill">
@@ -1470,6 +1519,23 @@ function TransactionTable({ transactions }) {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function AccountParty({ customerName, accountNumber }) {
+  if (!customerName && !accountNumber) {
+    return "—";
+  }
+
+  return (
+    <div>
+      <strong>{displayValue(customerName)}</strong>
+      {accountNumber && (
+        <small className="cell-subtitle">
+          Account: {accountNumber}
+        </small>
+      )}
     </div>
   );
 }
