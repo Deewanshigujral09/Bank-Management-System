@@ -111,12 +111,6 @@ function App() {
   const [selectedReport, setSelectedReport] = useState(null);
 
   const [failedTransactions, setFailedTransactions] = useState([]);
-  const [filters, setFilters] = useState({
-    type: "",
-    status: "",
-    startDate: "",
-    endDate: "",
-  });
 
   const [pageNumber, setPageNumber] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -177,51 +171,6 @@ const loadTransactionPage = async (page = 0) => {
   }
 };
 
-
-
-const applyTransactionFilters = async () => {
-  try {
-    let response;
-
-    if (filters.startDate && filters.endDate) {
-      response = await api.get(
-        "/api/transactions/date-range",
-        {
-          params: {
-            startDate: filters.startDate,
-            endDate: filters.endDate,
-          },
-        }
-      );
-
-    } else if (filters.type && filters.status) {
-      response = await api.get(
-        "/api/transactions/filter",
-        {
-          params: {
-            type: filters.type,
-            status: filters.status,
-          },
-        }
-      );
-
-    } else {
-      await loadTransactionPage(0);
-      return;
-    }
-
-    setTransactions(
-      Array.isArray(response.data)
-        ? response.data
-        : response.data.content
-    );
-
-  } catch (error) {
-    setPageError(
-      getErrorMessage(error, "Filter failed.")
-    );
-  }
-};
 
 
   const [auditRecords, setAuditRecords] = useState([]);
@@ -1124,56 +1073,6 @@ const loadFailedTransactions = async () => {
                       : "Transactions for your accounts"}
                   </p>
                 </div>
-                {isAdmin && (
-                  <div className="filter-bar">
-                    <select
-                      value={filters.type}
-                      onChange={(e) =>
-                        setFilters({ ...filters, type: e.target.value })
-                      }
-                    >
-                      <option value="">All Types</option>
-                      <option value="DEPOSIT">Deposit</option>
-                      <option value="WITHDRAWAL">Withdrawal</option>
-                      <option value="TRANSFER">Transfer</option>
-                    </select>
-
-                    <select
-                      value={filters.status}
-                      onChange={(e) =>
-                        setFilters({ ...filters, status: e.target.value })
-                      }
-                    >
-                      <option value="">All Status</option>
-                      <option value="SUCCESS">Success</option>
-                      <option value="FAILED">Failed</option>
-                      <option value="REJECTED">Rejected</option>
-                    </select>
-
-                    <input
-                      type="date"
-                      value={filters.startDate}
-                      onChange={(e) =>
-                        setFilters({ ...filters, startDate: e.target.value })
-                      }
-                    />
-
-                    <input
-                      type="date"
-                      value={filters.endDate}
-                      onChange={(e) =>
-                        setFilters({ ...filters, endDate: e.target.value })
-                      }
-                    />
-
-                    <button
-                      className="button primary"
-                      onClick={applyTransactionFilters}
-                    >
-                      Apply Filters
-                    </button>
-                  </div>
-                )}
                 <button
                   className="button secondary"
                   onClick={loadTransactions}

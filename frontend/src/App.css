@@ -668,22 +668,6 @@ td strong {
 }
 
 
-.filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 18px 0;
-}
-
-.filter-bar select,
-.filter-bar input {
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid #dfe5ef;
-  border-radius: 9px;
-  background: white;
-}
-
 .pagination {
   display: flex;
   justify-content: center;
