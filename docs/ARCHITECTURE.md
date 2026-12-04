@@ -80,5 +80,5 @@ flowchart TB
 - Database: MySQL 8.0
 - ORM: Hibernate / Spring Data JPA
 - Build Tool: Maven
-- API Testing: Thunder Client
+- API Testing: Postman
 

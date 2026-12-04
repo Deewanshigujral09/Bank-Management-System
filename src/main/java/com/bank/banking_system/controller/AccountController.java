@@ -100,7 +100,7 @@ public class AccountController {
     }
     // Deposit
     @PostMapping("/{id}/deposit")
-    public Account deposit(
+    public String deposit(
             @PathVariable Long id,
             @RequestBody Map<String, Object> request,
             Authentication authentication) {
@@ -115,14 +115,15 @@ public class AccountController {
         BigDecimal amount = new BigDecimal(
                 request.get("amount").toString());
 
-        return executionService.execute(() ->
-                accountService.deposit(id, amount, transactionId)
-        );
+        return executionService.execute(() -> {
+            accountService.deposit(id, amount, transactionId);
+            return "Deposit successful!";
+        });
     }
 
     // Withdraw
     @PostMapping("/{id}/withdraw")
-    public Account withdraw(
+    public String withdraw(
             @PathVariable Long id,
             @RequestBody Map<String, Object> request,
             Authentication authentication) {
@@ -137,9 +138,10 @@ public class AccountController {
         BigDecimal amount = new BigDecimal(
                 request.get("amount").toString());
 
-        return executionService.execute(() ->
-                accountService.withdraw(id, amount, transactionId)
-        );
+        return executionService.execute(() -> {
+            accountService.withdraw(id, amount, transactionId);
+            return "Withdrawal successful!";
+        });
     }
 
     // Admin: create an account for a customer
