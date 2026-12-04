@@ -119,4 +119,30 @@ class IdempotencyTest {
         verify(transactionRepository, times(1))
                 .saveAndFlush(any(BankTransaction.class));
     }
+
+    @Test
+    void transferShouldDebitSenderAndCreditReceiver() {
+        Account receiver = new Account();
+        receiver.setBalance(new BigDecimal("100.00"));
+        receiver.setStatus("ACTIVE");
+
+        when(accountRepository.findByIdForUpdate(2L))
+                .thenReturn(Optional.of(receiver));
+
+        accountService.transfer(
+                1L,
+                2L,
+                new BigDecimal("50.00"),
+                "TEST-TRANSFER-001");
+
+        assertEquals(
+                0,
+                account.getBalance().compareTo(new BigDecimal("7450.00")));
+        assertEquals(
+                0,
+                receiver.getBalance().compareTo(new BigDecimal("150.00")));
+
+        verify(transactionRepository, times(1))
+                .saveAndFlush(any(BankTransaction.class));
+    }
 }

@@ -24,6 +24,7 @@ import org.slf4j.MDC;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -133,6 +134,24 @@ public class AccountService {
                         HttpStatus.NOT_FOUND,
                         "Account not found"));
     }
+
+    public Long getAccountIdByAccountNumber(String accountNumber) {
+        if (accountNumber == null || accountNumber.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Recipient account number is required");
+        }
+
+        String normalizedAccountNumber =
+                accountNumber.trim().toUpperCase(Locale.ROOT);
+
+        return accountRepository.findByAccountNumber(normalizedAccountNumber)
+                .map(Account::getAccountId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Recipient account not found"));
+    }
+
     public Account updateAccountStatus(
         Long accountId,
         String status) {

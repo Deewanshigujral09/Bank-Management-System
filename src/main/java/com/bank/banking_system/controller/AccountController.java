@@ -175,9 +175,6 @@ public class AccountController {
         Long senderId = Long.valueOf(
                 request.get("senderId").toString());
 
-        Long receiverId = Long.valueOf(
-                request.get("receiverId").toString());
-
         BigDecimal amount = new BigDecimal(
                 request.get("amount").toString());
 
@@ -186,10 +183,15 @@ public class AccountController {
                     senderId, authentication.getName());
         }
 
-        // accountService.transfer(
-        //         senderId, receiverId, amount, transactionId);
+        String receiverAccountNumber =
+                request.get("receiverAccountNumber") == null
+                        ? null
+                        : request.get("receiverAccountNumber").toString();
 
-        // return "Transfer successful!";
+        Long receiverId =
+                accountService.getAccountIdByAccountNumber(
+                        receiverAccountNumber);
+
         return executionService.execute(() -> {
                 accountService.transfer(
                         senderId,
@@ -197,7 +199,8 @@ public class AccountController {
                         amount,
                         transactionId
                 );
-                return "Transfer successful!";
+                return "Transfer successful to account "
+                        + receiverAccountNumber.trim();
         });
     }
 }

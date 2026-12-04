@@ -19,6 +19,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @Query("SELECT a FROM Account a WHERE a.accountId = :id")
     Optional<Account> findByIdForUpdate(@Param("id") Long id);
 
+    Optional<Account> findByAccountNumber(String accountNumber);
+
     // Check duplicate account number
     boolean existsByAccountNumber(String accountNumber);
 

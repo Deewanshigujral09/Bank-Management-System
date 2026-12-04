@@ -36,7 +36,7 @@ const emptyAccount = {
 const emptyOperation = {
   type: "DEPOSIT",
   accountId: "",
-  receiverId: "",
+  receiverAccountNumber: "",
   amount: "",
 };
 
@@ -491,7 +491,8 @@ const loadFailedTransactions = async () => {
         response = await api.post("/api/accounts/transfer", {
           transactionId,
           senderId: Number(operationForm.accountId),
-          receiverId: Number(operationForm.receiverId),
+          receiverAccountNumber:
+            operationForm.receiverAccountNumber.trim(),
           amount,
         });
       } else {
@@ -995,7 +996,7 @@ const loadFailedTransactions = async () => {
                         setOperationForm((current) => ({
                           ...current,
                           accountId: event.target.value,
-                          receiverId: "",
+                          receiverAccountNumber: "",
                         }))
                       }
                       required
@@ -1013,14 +1014,14 @@ const loadFailedTransactions = async () => {
                   </label>
                   {operationForm.type === "TRANSFER" && (
                     <label>
-                      {isAdmin ? "To account" : "Destination account ID"}
+                      Recipient account number
                       {isAdmin ? (
                         <select
-                          value={operationForm.receiverId}
+                          value={operationForm.receiverAccountNumber}
                           onChange={(event) =>
                             setOperationForm((current) => ({
                               ...current,
-                              receiverId: event.target.value,
+                              receiverAccountNumber: event.target.value,
                             }))
                           }
                           required
@@ -1034,8 +1035,8 @@ const loadFailedTransactions = async () => {
                             )
                             .map((account) => (
                               <option
-                                key={account.accountId}
-                                value={account.accountId}
+                                key={account.accountNumber}
+                                value={account.accountNumber}
                               >
                                 {account.accountNumber} · #{account.accountId}
                               </option>
@@ -1043,16 +1044,15 @@ const loadFailedTransactions = async () => {
                         </select>
                       ) : (
                         <input
-                          type="number"
-                          min="1"
-                          value={operationForm.receiverId}
+                          type="text"
+                          value={operationForm.receiverAccountNumber}
                           onChange={(event) =>
                             setOperationForm((current) => ({
                               ...current,
-                              receiverId: event.target.value,
+                              receiverAccountNumber: event.target.value,
                             }))
                           }
-                          placeholder="Enter the recipient account ID"
+                          placeholder="Enter the recipient's BANK account number"
                           required
                         />
                       )}
